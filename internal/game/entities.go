@@ -22,18 +22,30 @@ const (
 	KindPowerup
 )
 
+type Trait int
+
+const (
+	TraitGunner    Trait = iota // Design A: 3-bullet spread
+	TraitTwinBlast              // Design B: 2 parallel bullets
+	TraitTank                   // Design C: absorbs 1 extra hit
+	TraitAce                    // Design D: 2x move speed
+	TraitRapidFire              // Design E: 2x fire rate
+)
+
 type Entity struct {
 	Pos        Vec2
 	Vel        Vec2
 	Glyph      []string
 	Color      lipgloss.Color
 	HP         int
+	MaxHP      int
 	Kind       EntityKind
 	Active     bool
 	InvFrames  int
 	Timer      int
 	AnimFrame  int
 	ShipDesign int
+	Trait      Trait
 	Points     int
 }
 

@@ -2,22 +2,26 @@ package game
 
 import "testing"
 
-func TestPlayerMovesRight(t *testing.T) {
+func TestSetMoveHoldMovesOnTick(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
 	startX := s.Players[0].Pos.X
-	MovePlayer(&s, 0, 2)
+	SetMoveHold(&s, 0, 1) // hold right
+	Tick(&s, 1.0)
 	if s.Players[0].Pos.X <= startX {
-		t.Fatal("player should have moved right")
+		t.Fatal("player should have moved right after SetMoveHold+Tick")
 	}
 }
 
-func TestPlayerMovesLeft(t *testing.T) {
+func TestSetMoveHoldDecays(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
-	s.Players[0].Pos.X = 20
-	startX := s.Players[0].Pos.X
-	MovePlayer(&s, 0, -2)
-	if s.Players[0].Pos.X >= startX {
-		t.Fatal("player should have moved left")
+	SetMoveHold(&s, 0, 1)
+	for i := 0; i < moveHoldTicks+1; i++ {
+		Tick(&s, 1.0)
+	}
+	posAfterDecay := s.Players[0].Pos.X
+	Tick(&s, 1.0) // one more tick — no more held input, should not move
+	if s.Players[0].Pos.X != posAfterDecay {
+		t.Fatal("player should stop moving after MoveHold decays")
 	}
 }
 
@@ -37,11 +41,63 @@ func TestFirePlayerSpawnsBullet(t *testing.T) {
 
 func TestFirePlayerCooldown(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
-	FirePlayer(&s, 0) // first shot
+	FirePlayer(&s, 0)
 	before := len(s.Bullets)
-	FirePlayer(&s, 0) // should be blocked by cooldown
+	FirePlayer(&s, 0)
 	if len(s.Bullets) != before {
 		t.Fatal("second shot should be blocked by cooldown")
+	}
+}
+
+func TestGunnerFiresThreeBullets(t *testing.T) {
+	s := NewState(Config{Mode: ModeSolo, P1Design: int(TraitGunner)})
+	FirePlayer(&s, 0)
+	active := 0
+	for _, b := range s.Bullets {
+		if b.Active && b.Kind == KindBulletPlayer {
+			active++
+		}
+	}
+	if active != 3 {
+		t.Fatalf("Gunner: want 3 bullets, got %d", active)
+	}
+}
+
+func TestTwinBlastFiresTwoBullets(t *testing.T) {
+	s := NewState(Config{Mode: ModeSolo, P1Design: int(TraitTwinBlast)})
+	FirePlayer(&s, 0)
+	active := 0
+	for _, b := range s.Bullets {
+		if b.Active && b.Kind == KindBulletPlayer {
+			active++
+		}
+	}
+	if active != 2 {
+		t.Fatalf("TwinBlast: want 2 bullets, got %d", active)
+	}
+}
+
+func TestTankAbsorbsHit(t *testing.T) {
+	s := NewState(Config{Mode: ModeSolo, P1Design: int(TraitTank)})
+	if s.Players[0].MaxHP != 2 {
+		t.Fatalf("Tank: want MaxHP=2, got %d", s.Players[0].MaxHP)
+	}
+	// simulate collision: place enemy on player
+	e := Entity{
+		Pos:    s.Players[0].Pos,
+		Glyph:  []string{"X"},
+		Kind:   KindDrone,
+		Active: true,
+		HP:     99,
+		Points: 0,
+	}
+	s.Enemies = append(s.Enemies, e)
+	ResolveCollisions(&s)
+	if s.Lives != InitLives {
+		t.Fatalf("Tank: first hit should not cost a life, got lives=%d", s.Lives)
+	}
+	if s.Players[0].HP != 1 {
+		t.Fatalf("Tank: HP should drop to 1, got %d", s.Players[0].HP)
 	}
 }
 

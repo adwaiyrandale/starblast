@@ -1,11 +1,11 @@
 package game
 
 const (
-	playerSpeed  float32 = 0.5  // cells per tick (~30 cells/sec at 60fps baseline)
-	bulletSpeed  float32 = 0.4  // cells per tick
-	fireCooldown         = 5    // minimum ticks between shots (~165ms at 33ms tick)
+	baseSpeed    float32 = 2.0 // cells per normalised-tick (baseline 60ms)
+	bulletSpeed  float32 = 0.4
+	baseCooldown         = 5 // ticks between shots (~165ms at 33ms tick)
+	moveHoldTicks        = 3 // ticks a direction stays active after a key event
 )
-
 
 // Tick advances game state by one step.
 // dt is normalised to a 60ms baseline: pass tickMs/60.0 so physics stay
@@ -26,6 +26,17 @@ func Tick(s *State, dt float32) {
 	checkWaveClear(s)
 }
 
+// SetMoveHold registers a movement direction for player idx.
+// dir: 0 = left, 1 = right. Each key event refreshes the decay counter.
+func SetMoveHold(s *State, playerIdx, dir int) {
+	if s == nil || playerIdx >= len(s.Players) {
+		return
+	}
+	s.MoveHold[playerIdx][dir] = moveHoldTicks
+	// clear opposite so the ship doesn't jitter if both are somehow set
+	s.MoveHold[playerIdx][1-dir] = 0
+}
+
 func tickPlayers(s *State, dt float32) {
 	for i := range s.Players {
 		p := &s.Players[i]
@@ -41,37 +52,84 @@ func tickPlayers(s *State, dt float32) {
 		if s.FireCooldown[i] > 0 {
 			s.FireCooldown[i]--
 		}
+
+		speed := baseSpeed
+		powerupSpeed := (i == 0 && s.P1Powerup.SpeedBoost > 0) || (i == 1 && s.P2Powerup.SpeedBoost > 0)
+		if p.Trait == TraitAce || powerupSpeed {
+			speed *= 2
+		}
+
+		maxX := float32(CanvasW - glyphWidth(p.Glyph))
+		if s.MoveHold[i][0] > 0 {
+			p.Pos.X -= speed * dt
+			if p.Pos.X < 0 {
+				p.Pos.X = 0
+			}
+			s.MoveHold[i][0]--
+		}
+		if s.MoveHold[i][1] > 0 {
+			p.Pos.X += speed * dt
+			if p.Pos.X > maxX {
+				p.Pos.X = maxX
+			}
+			s.MoveHold[i][1]--
+		}
 	}
 }
 
-// FirePlayer immediately spawns a bullet for the given player if their cooldown allows.
+// FirePlayer immediately spawns a bullet if the player's cooldown allows.
 func FirePlayer(s *State, playerIdx int) {
 	if s == nil || playerIdx >= len(s.Players) {
 		return
 	}
 	p := &s.Players[playerIdx]
-	if !p.Active || s.FireCooldown[playerIdx] > 0 || s.GameOver || s.Paused {
+	if !p.Active || s.GameOver || s.Paused {
 		return
 	}
-	cx := int(p.Pos.X) + glyphWidth(p.Glyph)/2
-	b := Entity{
-		Pos:    Vec2{float32(cx), p.Pos.Y - 1},
-		Vel:    Vec2{0, -bulletSpeed},
+	if s.FireCooldown[playerIdx] > 0 {
+		return
+	}
+
+	cx := float32(int(p.Pos.X) + glyphWidth(p.Glyph)/2)
+	cy := p.Pos.Y - 1
+
+	// Trait-based and powerup-based shot patterns
+	hasPowerupDouble := (playerIdx == 0 && s.P1Powerup.DoubleShot > 0) ||
+		(playerIdx == 1 && s.P2Powerup.DoubleShot > 0)
+
+	switch {
+	case p.Trait == TraitGunner:
+		// 3-bullet spread
+		spawnBullet(s, cx, cy, Vec2{0, -bulletSpeed})
+		spawnBullet(s, cx-1, cy, Vec2{-0.015, -bulletSpeed})
+		spawnBullet(s, cx+1, cy, Vec2{0.015, -bulletSpeed})
+	case p.Trait == TraitTwinBlast || hasPowerupDouble:
+		// 2 parallel bullets
+		spawnBullet(s, cx-1, cy, Vec2{0, -bulletSpeed})
+		spawnBullet(s, cx+2, cy, Vec2{0, -bulletSpeed})
+	default:
+		spawnBullet(s, cx, cy, Vec2{0, -bulletSpeed})
+	}
+
+	cooldown := baseCooldown
+	if p.Trait == TraitRapidFire {
+		cooldown = baseCooldown / 2
+		if cooldown < 1 {
+			cooldown = 1
+		}
+	}
+	s.FireCooldown[playerIdx] = cooldown
+}
+
+func spawnBullet(s *State, x, y float32, vel Vec2) {
+	s.Bullets = append(s.Bullets, Entity{
+		Pos:    Vec2{x, y},
+		Vel:    vel,
 		Glyph:  []string{"|"},
 		Kind:   KindBulletPlayer,
 		Active: true,
 		HP:     1,
-	}
-	s.Bullets = append(s.Bullets, b)
-
-	double := (playerIdx == 0 && s.P1Powerup.DoubleShot > 0) ||
-		(playerIdx == 1 && s.P2Powerup.DoubleShot > 0)
-	if double {
-		b2 := b
-		b2.Pos.X += 2
-		s.Bullets = append(s.Bullets, b2)
-	}
-	s.FireCooldown[playerIdx] = fireCooldown
+	})
 }
 
 func tickBullets(s *State, dt float32) {
@@ -185,7 +243,8 @@ func glyphWidth(g []string) int {
 // GlyphWidth is the exported version for use outside the game package.
 func GlyphWidth(g []string) int { return glyphWidth(g) }
 
-// MovePlayer shifts player i by dx cells, clamped to canvas bounds.
+// MovePlayer shifts a player by dx cells instantly (clamped). Used for
+// one-shot adjustments; continuous movement uses SetMoveHold.
 func MovePlayer(s *State, playerIdx int, dx float32) {
 	if s == nil || playerIdx >= len(s.Players) {
 		return

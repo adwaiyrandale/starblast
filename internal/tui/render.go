@@ -126,6 +126,12 @@ func renderGame(s *game.State, tick, termW, termH int) string {
 func renderHUD(s *game.State) string {
 	lives := strings.Repeat("v", s.Lives) + strings.Repeat("o", clamp(3-s.Lives, 0, 3))
 
+	// show tank HP buffer as [HP] alongside lives
+	tankHP := ""
+	if len(s.Players) > 0 && s.Players[0].MaxHP > 1 {
+		tankHP = fmt.Sprintf("[%s]", strings.Repeat("*", s.Players[0].HP)+strings.Repeat(".", s.Players[0].MaxHP-s.Players[0].HP))
+	}
+
 	var pu string
 	if s.P1Powerup.DoubleShot > 0 {
 		pu += " 2x"
@@ -149,8 +155,8 @@ func renderHUD(s *game.State) string {
 	}
 
 	header := lipgloss.NewStyle().Bold(true).Render(
-		fmt.Sprintf(" STARBLAST  SCORE:%6d  WAVE:%02d  LIVES:%s%s ",
-			s.Score, s.Wave, lives, pu),
+		fmt.Sprintf(" STARBLAST  SCORE:%6d  WAVE:%02d  LIVES:%s%s%s ",
+			s.Score, s.Wave, lives, tankHP, pu),
 	)
 	sep := strings.Repeat("=", canvasW)
 	return header + "\n" + sep + "\n"

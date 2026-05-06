@@ -9,8 +9,13 @@ import (
 )
 
 func viewShipSelect(m Model) string {
+	traitStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("11")).Bold(true)
+	descStyle  := lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	hintStyle  := lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	dimStyle   := lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+
 	var sb strings.Builder
-	sb.WriteString("\n  SHIP SELECT\n\n")
+	sb.WriteString("SHIP SELECT\n\n")
 
 	maxPlayers := 1
 	if m.pendingCoop {
@@ -22,19 +27,23 @@ func viewShipSelect(m Model) string {
 		colorIdx  := m.shipSel.ColorIdx[p]
 		hull      := assets.Ships[designIdx]
 		color     := assets.ShipColors[colorIdx]
+		meta      := assets.ShipMetas[designIdx]
 
 		previewStyle := lipgloss.NewStyle().Foreground(color.Color)
-		sb.WriteString(fmt.Sprintf("  Player %d  Hull: %d/5  Color: %s\n", p+1, designIdx+1, color.Name))
+
+		sb.WriteString(fmt.Sprintf("Player %d\n", p+1))
 		for _, line := range hull {
-			sb.WriteString("    " + previewStyle.Render(line) + "\n")
+			sb.WriteString("  " + previewStyle.Render(line) + "\n")
 		}
+		sb.WriteString("  " + traitStyle.Render(meta.Name) + "  " + descStyle.Render(meta.Desc) + "\n")
+		sb.WriteString(fmt.Sprintf("  Color: %s\n", previewStyle.Render(color.Name)))
+
 		if m.shipSel.Done[p] {
-			sb.WriteString("    [confirmed]\n")
+			sb.WriteString("  " + dimStyle.Render("[confirmed]") + "\n")
 		} else if m.shipSel.Player == p {
-			sb.WriteString("    [</>] hull  [^/v] color  [Enter] confirm  [Q] back\n")
+			sb.WriteString("  " + hintStyle.Render("[</>] hull   [^/v] color   [Enter] confirm   [Q] back") + "\n")
 		}
 		sb.WriteByte('\n')
 	}
-
 	return sb.String()
 }

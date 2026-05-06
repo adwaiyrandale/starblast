@@ -54,11 +54,16 @@ func ResolveCollisions(s *State) {
 					} else {
 						s.P2Powerup.ShieldActive = false
 					}
+					p.InvFrames = 60
 				} else {
-					s.Lives--
+					p.HP--
 					p.InvFrames = 90
-					if s.Lives <= 0 {
-						s.GameOver = true
+					if p.HP <= 0 {
+						s.Lives--
+						p.HP = p.MaxHP // restore HP for next life
+						if s.Lives <= 0 {
+							s.GameOver = true
+						}
 					}
 				}
 			}

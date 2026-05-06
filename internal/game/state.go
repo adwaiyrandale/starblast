@@ -46,7 +46,8 @@ type State struct {
 	GameOver     bool
 	Paused       bool
 	TickCount    int
-	FireCooldown [2]int // ticks until each player can fire again
+	FireCooldown [2]int   // ticks until each player can fire again
+	MoveHold     [2][2]int // [player][0=left,1=right] ticks of held movement remaining
 
 	P1Powerup PowerupStatus
 	P2Powerup PowerupStatus
@@ -79,14 +80,20 @@ func makePlayer(design, colorIdx, col, row int) Entity {
 	if design < 0 || design >= len(assets.Ships) {
 		design = 0
 	}
+	hp := 1
+	if Trait(design) == TraitTank {
+		hp = 2
+	}
 	return Entity{
 		Pos:        Vec2{float32(col), float32(row)},
 		Glyph:      assets.Ships[design],
 		Color:      lipgloss.Color(color),
-		HP:         1,
+		HP:         hp,
+		MaxHP:      hp,
 		Kind:       KindPlayer,
 		Active:     true,
 		ShipDesign: design,
+		Trait:      Trait(design),
 	}
 }
 

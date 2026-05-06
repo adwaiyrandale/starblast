@@ -9,9 +9,8 @@ import (
 )
 
 const (
-	tickMs  = 33             // ~30 FPS
-	tickDt  = tickMs / 60.0 // normalised dt for physics (baseline = 60ms)
-	moveStep float32 = 2.0
+	tickMs = 33             // ~30 FPS
+	tickDt = tickMs / 60.0  // normalised dt for physics (baseline = 60ms)
 )
 
 type tickMsg struct{}
@@ -75,15 +74,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.screen == ScreenGame {
 			switch key {
 			case "left":
-				game.MovePlayer(m.gameState, 0, -moveStep)
+				game.SetMoveHold(m.gameState, 0, 0)
 			case "right":
-				game.MovePlayer(m.gameState, 0, moveStep)
+				game.SetMoveHold(m.gameState, 0, 1)
 			case " ":
 				game.FirePlayer(m.gameState, 0)
 			case "a":
-				game.MovePlayer(m.gameState, 1, -moveStep)
+				game.SetMoveHold(m.gameState, 1, 0)
 			case "d":
-				game.MovePlayer(m.gameState, 1, moveStep)
+				game.SetMoveHold(m.gameState, 1, 1)
 			case "f":
 				game.FirePlayer(m.gameState, 1)
 			case "p", "P":
