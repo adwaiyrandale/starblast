@@ -35,9 +35,7 @@ func Tick(s *State, inputs map[Input]bool, dt float32) {
 }
 
 func tickPlayers(s *State, inputs map[Input]bool, dt float32) {
-	leftInputs  := []Input{P1Left, P2Left}
-	rightInputs := []Input{P1Right, P2Right}
-	fireInputs  := []Input{P1Fire, P2Fire}
+	fireInputs := []Input{P1Fire, P2Fire}
 
 	for i := range s.Players {
 		p := &s.Players[i]
@@ -45,25 +43,7 @@ func tickPlayers(s *State, inputs map[Input]bool, dt float32) {
 			continue
 		}
 
-		speed := playerSpeed
-		if (i == 0 && s.P1Powerup.SpeedBoost > 0) ||
-			(i == 1 && s.P2Powerup.SpeedBoost > 0) {
-			speed *= 1.6
-		}
-
-		if inputs != nil {
-			if inputs[leftInputs[i]] && p.Pos.X > 0 {
-				p.Pos.X -= speed * dt
-			}
-			if inputs[rightInputs[i]] {
-				maxX := float32(CanvasW - glyphWidth(p.Glyph))
-				if p.Pos.X < maxX {
-					p.Pos.X += speed * dt
-				}
-			}
-		}
-
-		// Clamp to bottom band
+		// Clamp to bottom band (in case of resize / initial placement)
 		if p.Pos.Y < float32(CanvasH-4) {
 			p.Pos.Y = float32(CanvasH - 4)
 		}
@@ -201,4 +181,23 @@ func glyphWidth(g []string) int {
 		}
 	}
 	return w
+}
+
+// GlyphWidth is the exported version for use outside the game package.
+func GlyphWidth(g []string) int { return glyphWidth(g) }
+
+// MovePlayer shifts player i by dx cells, clamped to canvas bounds.
+func MovePlayer(s *State, playerIdx int, dx float32) {
+	if s == nil || playerIdx >= len(s.Players) {
+		return
+	}
+	p := &s.Players[playerIdx]
+	p.Pos.X += dx
+	if p.Pos.X < 0 {
+		p.Pos.X = 0
+	}
+	maxX := float32(CanvasW - glyphWidth(p.Glyph))
+	if p.Pos.X > maxX {
+		p.Pos.X = maxX
+	}
 }

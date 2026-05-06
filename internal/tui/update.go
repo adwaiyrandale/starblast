@@ -126,18 +126,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+const moveStep float32 = 2.0 // cells per key press
+
 func (m *Model) handleGameKey(key string) {
 	switch key {
 	case "left":
-		m.heldKeys[game.P1Left] = true
+		game.MovePlayer(m.gameState, 0, -moveStep)
 	case "right":
-		m.heldKeys[game.P1Right] = true
+		game.MovePlayer(m.gameState, 0, moveStep)
 	case " ":
 		m.heldKeys[game.P1Fire] = true
 	case "a":
-		m.heldKeys[game.P2Left] = true
+		game.MovePlayer(m.gameState, 1, -moveStep)
 	case "d":
-		m.heldKeys[game.P2Right] = true
+		game.MovePlayer(m.gameState, 1, moveStep)
 	case "f":
 		m.heldKeys[game.P2Fire] = true
 	case "p":

@@ -20,7 +20,7 @@ func generateStars(seed int) [][2]int {
 	return stars
 }
 
-func renderGame(s *game.State, tick int) string {
+func renderGame(s *game.State, tick, termW, termH int) string {
 	c := newCanvas()
 
 	// 1. Background stars
@@ -60,15 +60,14 @@ func renderGame(s *game.State, tick int) string {
 	}
 
 	// 5. Players
-	for i, p := range s.Players {
+	for _, p := range s.Players {
 		if !p.Active {
 			continue
 		}
 		color := string(p.Color)
 		if p.InvFrames > 0 && (p.InvFrames/3)%2 == 0 {
-			color = "9"
+			color = "9" // flash red on damage
 		}
-		_ = i
 		c.writeGlyph(int(p.Pos.X), int(p.Pos.Y), p.Glyph, color)
 	}
 
@@ -94,45 +93,77 @@ func renderGame(s *game.State, tick int) string {
 		c.set(int(p.Pos.X), int(p.Pos.Y), frames[f], "11")
 	}
 
-	return renderHUD(s) + c.render()
+	hud := renderHUD(s)
+	field := c.render()
+	bar := renderStatusBar(s)
+
+	// Center each line horizontally
+	leftPad := ""
+	if termW > canvasW {
+		leftPad = strings.Repeat(" ", (termW-canvasW)/2)
+	}
+
+	// Center the block vertically
+	totalLines := 2 + canvasH + 1 // hud(2) + field(24) + bar(1) = 27
+	topPad := 0
+	if termH > totalLines {
+		topPad = (termH - totalLines) / 2
+	}
+
+	var sb strings.Builder
+	for i := 0; i < topPad; i++ {
+		sb.WriteByte('\n')
+	}
+
+	for _, line := range strings.Split(hud+field+"\n"+bar, "\n") {
+		sb.WriteString(leftPad)
+		sb.WriteString(line)
+		sb.WriteByte('\n')
+	}
+	return sb.String()
 }
 
 func renderHUD(s *game.State) string {
 	lives := strings.Repeat("v", s.Lives) + strings.Repeat("o", clamp(3-s.Lives, 0, 3))
 
-	var pu1, pu2 string
+	var pu string
 	if s.P1Powerup.DoubleShot > 0 {
-		pu1 += "2x"
+		pu += " 2x"
 	}
 	if s.P1Powerup.SpeedBoost > 0 {
-		pu1 += "spd"
+		pu += " spd"
 	}
 	if s.P1Powerup.ShieldActive {
-		pu1 += "shld"
+		pu += " shld"
 	}
 	if s.Config.Mode == game.ModeCoop {
 		if s.P2Powerup.DoubleShot > 0 {
-			pu2 += " P2:2x"
+			pu += " P2:2x"
 		}
 		if s.P2Powerup.SpeedBoost > 0 {
-			pu2 += "spd"
+			pu += " P2:spd"
 		}
 		if s.P2Powerup.ShieldActive {
-			pu2 += "shld"
+			pu += " P2:shld"
 		}
-	}
-
-	p1info := ""
-	if pu1 != "" {
-		p1info = " [" + pu1 + "]"
 	}
 
 	header := lipgloss.NewStyle().Bold(true).Render(
-		fmt.Sprintf(" STARBLAST  SCORE:%6d  WAVE:%02d  %s%s%s ",
-			s.Score, s.Wave, lives, p1info, pu2),
+		fmt.Sprintf(" STARBLAST  SCORE:%6d  WAVE:%02d  LIVES:%s%s ",
+			s.Score, s.Wave, lives, pu),
 	)
 	sep := strings.Repeat("=", canvasW)
 	return header + "\n" + sep + "\n"
+}
+
+func renderStatusBar(s *game.State) string {
+	var hint string
+	if s.Config.Mode == game.ModeCoop {
+		hint = " P1: </>  move   Space  fire  |  P2: A/D  move   F  fire  |  P: pause  Q: quit"
+	} else {
+		hint = " Arrow keys: move   Space: fire   P: pause   Q: quit to menu"
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Render(hint)
 }
 
 func clamp(v, lo, hi int) int {

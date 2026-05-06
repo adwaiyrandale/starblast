@@ -5,7 +5,7 @@ import "testing"
 func TestPlayerMovesRight(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
 	startX := s.Players[0].Pos.X
-	Tick(&s, map[Input]bool{P1Right: true}, 1.0)
+	MovePlayer(&s, 0, 2)
 	if s.Players[0].Pos.X <= startX {
 		t.Fatal("player should have moved right")
 	}
@@ -15,7 +15,7 @@ func TestPlayerMovesLeft(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
 	s.Players[0].Pos.X = 20
 	startX := s.Players[0].Pos.X
-	Tick(&s, map[Input]bool{P1Left: true}, 1.0)
+	MovePlayer(&s, 0, -2)
 	if s.Players[0].Pos.X >= startX {
 		t.Fatal("player should have moved left")
 	}
