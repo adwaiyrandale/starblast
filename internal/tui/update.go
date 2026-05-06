@@ -8,10 +8,16 @@ import (
 	"github.com/adwaiy/starblast/internal/menu"
 )
 
+const (
+	tickMs  = 33             // ~30 FPS
+	tickDt  = tickMs / 60.0 // normalised dt for physics (baseline = 60ms)
+	moveStep float32 = 2.0
+)
+
 type tickMsg struct{}
 
 func tickCmd() tea.Cmd {
-	return tea.Tick(60*time.Millisecond, func(time.Time) tea.Msg { return tickMsg{} })
+	return tea.Tick(tickMs*time.Millisecond, func(time.Time) tea.Msg { return tickMsg{} })
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -66,12 +72,40 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+		if m.screen == ScreenGame {
+			switch key {
+			case "left":
+				game.MovePlayer(m.gameState, 0, -moveStep)
+			case "right":
+				game.MovePlayer(m.gameState, 0, moveStep)
+			case " ":
+				game.FirePlayer(m.gameState, 0)
+			case "a":
+				game.MovePlayer(m.gameState, 1, -moveStep)
+			case "d":
+				game.MovePlayer(m.gameState, 1, moveStep)
+			case "f":
+				game.FirePlayer(m.gameState, 1)
+			case "p", "P":
+				if m.gameState != nil {
+					m.gameState.Paused = true
+					m.screen = ScreenPause
+				}
+			case "q", "Q":
+				m.screen = ScreenMenu
+				m.gameState = nil
+			}
+			return m, nil
+		}
+
 		if m.screen == ScreenPause {
 			switch key {
-			case "p":
-				m.gameState.Paused = false
+			case "p", "P":
+				if m.gameState != nil {
+					m.gameState.Paused = false
+				}
 				m.screen = ScreenGame
-			case "q":
+			case "q", "Q":
 				m.screen = ScreenMenu
 				m.gameState = nil
 			}
@@ -83,7 +117,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "enter":
 				m.saveScore()
 				m.screen = ScreenLeaderboard
-			case "q":
+			case "q", "Q":
 				return m, tea.Quit
 			default:
 				var cmd tea.Cmd
@@ -95,23 +129,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		if m.screen == ScreenLeaderboard {
 			switch key {
-			case "q":
+			case "q", "Q":
 				return m, tea.Quit
-			case "n":
+			case "n", "N":
 				m.screen = ScreenMenu
 			}
 			return m, nil
 		}
 
-		if m.screen == ScreenGame {
-			m.handleGameKey(key)
-		}
-
 	case tickMsg:
 		if m.screen == ScreenGame && m.gameState != nil {
-			game.Tick(m.gameState, m.heldKeys, 1.0)
-			m.heldKeys[game.P1Fire] = false
-			m.heldKeys[game.P2Fire] = false
+			game.Tick(m.gameState, tickDt)
 
 			if m.gameState.GameOver {
 				m.screen = ScreenGameOver
@@ -124,32 +152,4 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
-}
-
-const moveStep float32 = 2.0 // cells per key press
-
-func (m *Model) handleGameKey(key string) {
-	switch key {
-	case "left":
-		game.MovePlayer(m.gameState, 0, -moveStep)
-	case "right":
-		game.MovePlayer(m.gameState, 0, moveStep)
-	case " ":
-		m.heldKeys[game.P1Fire] = true
-	case "a":
-		game.MovePlayer(m.gameState, 1, -moveStep)
-	case "d":
-		game.MovePlayer(m.gameState, 1, moveStep)
-	case "f":
-		m.heldKeys[game.P2Fire] = true
-	case "p":
-		if m.gameState != nil {
-			m.gameState.Paused = !m.gameState.Paused
-			if m.gameState.Paused {
-				m.screen = ScreenPause
-			} else {
-				m.screen = ScreenGame
-			}
-		}
-	}
 }

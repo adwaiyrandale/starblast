@@ -1,12 +1,13 @@
 package tui
 
 import (
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/adwaiy/starblast/internal/game"
 	"github.com/adwaiy/starblast/internal/menu"
 	"github.com/adwaiy/starblast/internal/scores"
-	"time"
 )
 
 type Screen int
@@ -32,7 +33,6 @@ type Model struct {
 	width        int
 	height       int
 	gameState    *game.State
-	heldKeys     map[game.Input]bool
 	nameInput    textinput.Model
 	pendingScore int
 	scoreStore   *scores.Store
@@ -49,7 +49,6 @@ func NewModel() Model {
 
 	return Model{
 		screen:     ScreenMenu,
-		heldKeys:   make(map[game.Input]bool),
 		nameInput:  ti,
 		scoreStore: scores.DefaultStore(),
 	}

@@ -40,12 +40,13 @@ type State struct {
 	Particles []Entity
 	Powerups  []Entity
 
-	Score     int
-	Wave      int
-	Lives     int
-	GameOver  bool
-	Paused    bool
-	TickCount int
+	Score        int
+	Wave         int
+	Lives        int
+	GameOver     bool
+	Paused       bool
+	TickCount    int
+	FireCooldown [2]int // ticks until each player can fire again
 
 	P1Powerup PowerupStatus
 	P2Powerup PowerupStatus

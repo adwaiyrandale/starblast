@@ -21,11 +21,9 @@ func TestPlayerMovesLeft(t *testing.T) {
 	}
 }
 
-func TestPlayerBulletFired(t *testing.T) {
+func TestFirePlayerSpawnsBullet(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
-	// Force tick count to 0 so fireInterval check passes
-	s.TickCount = fireInterval - 1
-	Tick(&s, map[Input]bool{P1Fire: true}, 1.0)
+	FirePlayer(&s, 0)
 	active := 0
 	for _, b := range s.Bullets {
 		if b.Active && b.Kind == KindBulletPlayer {
@@ -33,13 +31,23 @@ func TestPlayerBulletFired(t *testing.T) {
 		}
 	}
 	if active == 0 {
-		t.Fatal("expected at least one player bullet after firing")
+		t.Fatal("expected at least one player bullet after FirePlayer")
+	}
+}
+
+func TestFirePlayerCooldown(t *testing.T) {
+	s := NewState(Config{Mode: ModeSolo})
+	FirePlayer(&s, 0) // first shot
+	before := len(s.Bullets)
+	FirePlayer(&s, 0) // should be blocked by cooldown
+	if len(s.Bullets) != before {
+		t.Fatal("second shot should be blocked by cooldown")
 	}
 }
 
 func TestTickCountIncreases(t *testing.T) {
 	s := NewState(Config{Mode: ModeSolo})
-	Tick(&s, nil, 1.0)
+	Tick(&s, 1.0)
 	if s.TickCount != 1 {
 		t.Fatalf("tick count: want 1, got %d", s.TickCount)
 	}

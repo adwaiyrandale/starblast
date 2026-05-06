@@ -1,30 +1,22 @@
 package game
 
 const (
-	playerSpeed  float32 = 0.5  // cells per tick (~30 cells/sec at 60fps)
-	bulletSpeed  float32 = 0.4  // cells per tick (~24 cells/sec at 60fps)
-	fireInterval         = 6
+	playerSpeed  float32 = 0.5  // cells per tick (~30 cells/sec at 60fps baseline)
+	bulletSpeed  float32 = 0.4  // cells per tick
+	fireCooldown         = 5    // minimum ticks between shots (~165ms at 33ms tick)
 )
 
-type Input int
 
-const (
-	P1Left Input = iota
-	P1Right
-	P1Fire
-	P2Left
-	P2Right
-	P2Fire
-)
-
-// Tick advances game state by one step. inputs is the set of currently held keys.
-func Tick(s *State, inputs map[Input]bool, dt float32) {
+// Tick advances game state by one step.
+// dt is normalised to a 60ms baseline: pass tickMs/60.0 so physics stay
+// consistent regardless of tick rate (e.g. 33ms → dt=0.55).
+func Tick(s *State, dt float32) {
 	if s.Paused || s.GameOver {
 		return
 	}
 	s.TickCount++
 
-	tickPlayers(s, inputs, dt)
+	tickPlayers(s, dt)
 	tickBullets(s, dt)
 	tickEnemies(s, dt)
 	tickParticles(s)
@@ -34,45 +26,52 @@ func Tick(s *State, inputs map[Input]bool, dt float32) {
 	checkWaveClear(s)
 }
 
-func tickPlayers(s *State, inputs map[Input]bool, dt float32) {
-	fireInputs := []Input{P1Fire, P2Fire}
-
+func tickPlayers(s *State, dt float32) {
 	for i := range s.Players {
 		p := &s.Players[i]
 		if !p.Active {
 			continue
 		}
-
-		// Clamp to bottom band (in case of resize / initial placement)
 		if p.Pos.Y < float32(CanvasH-4) {
 			p.Pos.Y = float32(CanvasH - 4)
 		}
-
 		if p.InvFrames > 0 {
 			p.InvFrames--
 		}
-
-		if inputs != nil && inputs[fireInputs[i]] && s.TickCount%fireInterval == 0 {
-			cx := int(p.Pos.X) + glyphWidth(p.Glyph)/2
-			b := Entity{
-				Pos:    Vec2{float32(cx), p.Pos.Y - 1},
-				Vel:    Vec2{0, -bulletSpeed},
-				Glyph:  []string{"|"},
-				Kind:   KindBulletPlayer,
-				Active: true,
-				HP:     1,
-			}
-			s.Bullets = append(s.Bullets, b)
-
-			double := (i == 0 && s.P1Powerup.DoubleShot > 0) ||
-				(i == 1 && s.P2Powerup.DoubleShot > 0)
-			if double {
-				b2 := b
-				b2.Pos.X += 2
-				s.Bullets = append(s.Bullets, b2)
-			}
+		if s.FireCooldown[i] > 0 {
+			s.FireCooldown[i]--
 		}
 	}
+}
+
+// FirePlayer immediately spawns a bullet for the given player if their cooldown allows.
+func FirePlayer(s *State, playerIdx int) {
+	if s == nil || playerIdx >= len(s.Players) {
+		return
+	}
+	p := &s.Players[playerIdx]
+	if !p.Active || s.FireCooldown[playerIdx] > 0 || s.GameOver || s.Paused {
+		return
+	}
+	cx := int(p.Pos.X) + glyphWidth(p.Glyph)/2
+	b := Entity{
+		Pos:    Vec2{float32(cx), p.Pos.Y - 1},
+		Vel:    Vec2{0, -bulletSpeed},
+		Glyph:  []string{"|"},
+		Kind:   KindBulletPlayer,
+		Active: true,
+		HP:     1,
+	}
+	s.Bullets = append(s.Bullets, b)
+
+	double := (playerIdx == 0 && s.P1Powerup.DoubleShot > 0) ||
+		(playerIdx == 1 && s.P2Powerup.DoubleShot > 0)
+	if double {
+		b2 := b
+		b2.Pos.X += 2
+		s.Bullets = append(s.Bullets, b2)
+	}
+	s.FireCooldown[playerIdx] = fireCooldown
 }
 
 func tickBullets(s *State, dt float32) {
