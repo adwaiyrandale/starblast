@@ -32,6 +32,15 @@ type PowerupStatus struct {
 	ShieldActive bool
 }
 
+// Events carries one-tick signals consumed by the TUI layer (sound, shake).
+// Cleared at the start of every Tick.
+type Events struct {
+	PlayerHit   [2]bool
+	EnemyKilled bool
+	WaveCleared bool
+	BulletFired [2]bool
+}
+
 type State struct {
 	Config    Config
 	Players   []Entity
@@ -46,9 +55,10 @@ type State struct {
 	GameOver     bool
 	Paused       bool
 	TickCount    int
-	FireCooldown [2]int   // ticks until each player can fire again
+	FireCooldown [2]int    // ticks until each player can fire again
 	MoveHold     [2][2]int // [player][0=left,1=right] ticks of held movement remaining
 
+	Events    Events
 	P1Powerup PowerupStatus
 	P2Powerup PowerupStatus
 }

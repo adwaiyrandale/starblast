@@ -29,6 +29,7 @@ func ResolveCollisions(s *State) {
 					maybeSplitAsteroid(s, e)
 					maybeDropPowerup(s, e.Pos)
 					e.Active = false
+					s.Events.EnemyKilled = true
 				}
 				break
 			}
@@ -58,9 +59,10 @@ func ResolveCollisions(s *State) {
 				} else {
 					p.HP--
 					p.InvFrames = 90
+					s.Events.PlayerHit[pi] = true
 					if p.HP <= 0 {
 						s.Lives--
-						p.HP = p.MaxHP // restore HP for next life
+						p.HP = p.MaxHP
 						if s.Lives <= 0 {
 							s.GameOver = true
 						}

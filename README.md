@@ -16,7 +16,7 @@ go run .
 Or install:
 
 ```bash
-go install github.com/adwaiy/starblast@latest
+go install github.com/adwaiyrandale/starblast@latest
 ```
 
 ## Controls

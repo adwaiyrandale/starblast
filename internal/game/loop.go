@@ -14,6 +14,7 @@ func Tick(s *State, dt float32) {
 	if s.Paused || s.GameOver {
 		return
 	}
+	s.Events = Events{} // clear one-tick signals
 	s.TickCount++
 
 	tickPlayers(s, dt)
@@ -119,6 +120,7 @@ func FirePlayer(s *State, playerIdx int) {
 		}
 	}
 	s.FireCooldown[playerIdx] = cooldown
+	s.Events.BulletFired[playerIdx] = true
 }
 
 func spawnBullet(s *State, x, y float32, vel Vec2) {
