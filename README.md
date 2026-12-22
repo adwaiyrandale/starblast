@@ -4,19 +4,22 @@ Terminal space shooter — Galaga meets Asteroids, two players, one keyboard.
 
 ## Requirements
 
-- Go 1.22+
+- Go 1.24.4 or later (see `go.mod`)
 - Terminal: 80×26 minimum, 256-color recommended
 
 ## Build & Run
 
 ```bash
+git clone https://github.com/adwaiyrandale/starblast.git
+cd starblast
 go run .
 ```
 
-Or install:
+Or install from the checkout. The module path in `go.mod`
+(`github.com/adwaiy/starblast`) differs from the GitHub clone URL.
 
 ```bash
-go install github.com/adwaiyrandale/starblast@latest
+go install .
 ```
 
 ## Controls
